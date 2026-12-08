@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>冰箱剩菜拯救大廚 | AI 料理提案機</title>
+  <style>
+    :root {
+      --primary: #e85d04;
+      --primary-dark: #d00000;
+      --bg: #fff8f0;
+      --card: #ffffff;
+      --text: #2b2d42;
+      --muted: #6c757d;
+      --border: #f3d5b5;
+    }
+    * { box-sizing: border-box; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    body {
+      margin: 0;
+      background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .container {
+      width: 100%;
+      max-width: 680px;
+      background: var(--card);
+      border-radius: 20px;
+      box-shadow: 0 12px 32px rgba(232, 93, 4, 0.15);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .header {
+      background: linear-gradient(135deg, #f48c06, #e85d04);
+      color: #fff;
+      padding: 20px 24px;
+      text-align: center;
+    }
+    .header h1 { margin: 0; font-size: 1.5rem; }
+    .header p { margin: 6px 0 0; font-size: 0.9rem; opacity: 0.95; }
+
+    #login-section {
+      padding: 36px 24px;
+      text-align: center;
+    }
+    #login-section input {
+      width: 100%;
+      max-width: 280px;
+      padding: 12px 16px;
+      font-size: 1rem;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    #login-section input:focus { border-color: var(--primary); }
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 12px 24px;
+      font-size: 1rem;
+      font-weight: bold;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn:disabled { background: #ccc; cursor: not-allowed; }
+    .error-msg { color: #d00000; font-size: 0.9rem; margin-top: 10px; min-height: 20px; }
+
+    #app-section { display: none; padding: 20px 24px 24px; }
+    .quick-tags { margin-bottom: 14px; }
+    .quick-tags span {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tag {
+      background: #fff3e0;
+      color: #b54708;
+      border: 1px solid #f7c59f;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tag:hover { background: #ffe0b2; }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .input-row input {
+      flex: 1;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+    }
+    .input-row input:focus { border-color: var(--primary); }
+
+    .chat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 88%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      font-size: 0.95rem;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--primary);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.ai {
+      align-self: flex-start;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.loading {
+      color: var(--muted);
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🍳 冰箱剩菜拯救大廚</h1>
+      <p>輸入冰箱剩下的食材，10 秒變出一道家常好菜</p>
+    </div>
+
+    <div id="login-section">
+      <p style="margin-top:0; color:#555;">請輸入廚房通關密碼以啟動 AI 主廚</p>
+      <input type="password" id="password-input" placeholder="請輸入密碼（預設 12345）" />
+      <br />
+      <button class="btn" id="login-btn" onclick="verifyPassword()">進入廚房</button>
+      <div class="error-msg" id="login-error"></div>
+    </div>
+
+    <div id="app-section">
+      <div class="quick-tags">
+        <span>點擊快速加入常見剩菜：</span>
+        <div class="tag-list">
+          <button class="tag" onclick="addIngredient('雞蛋')">🥚 雞蛋</button>
+          <button class="tag" onclick="addIngredient('高麗菜')">🥬 高麗菜</button>
+          <button class="tag" onclick="addIngredient('豆腐')">🧊 豆腐</button>
+          <button class="tag" onclick="addIngredient('洋蔥')">🧅 洋蔥</button>
+          <button class="tag" onclick="addIngredient('火腿')">🥓 火腿</button>
+          <button class="tag" onclick="addIngredient('番茄')">🍅 番茄</button>
+          <button class="tag" onclick="addIngredient('隔夜飯')">🍚 隔夜飯</button>
+          <button class="tag" onclick="addIngredient('雞胸肉')">🍗 雞胸肉</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <input type="text" id="ingredients-input" placeholder="輸入食材，例如：雞蛋、番茄、青蔥" onkeydown="if(event.key==='Enter') askChef()" />
+        <button class="btn" id="send-btn" onclick="askChef()">變出食譜</button>
+      </div>
+
+      <div class="chat-box" id="chat-box">
+        <div class="msg ai">👨‍🍳 歡迎來到剩菜拯救廚房！把冰箱裡剩下的食材告訴我，或點上方按鈕快速選取，我馬上幫你配出一道 10 分鐘快手菜！</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwJMRqsPvKVIAH0Gtidk6RT9e2PXeB9RZkfo1lFKe_prC0KBkkXJ2R6jXGlg2pRm4I/exec";
+
+    let savedPassword = "";
+    let isBusy = false;
+
+    async function postToGas(payload) {
+      const response = await fetch(GAS_WEB_APP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      return await response.json();
+    }
+
+    async function verifyPassword() {
+      const pwdInput = document.getElementById("password-input");
+      const errBox = document.getElementById("login-error");
+      const btn = document.getElementById("login-btn");
+      const pwd = pwdInput.value.trim();
+
+      if (!pwd) {
+        errBox.textContent = "請先輸入密碼！";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "驗證中...";
+      errBox.textContent = "";
+
+      try {
+        const res = await postToGas({ action: "1", password: pwd });
+        if (res.status === "ok") {
+          savedPassword = pwd;
+          document.getElementById("login-section").style.display = "none";
+          document.getElementById("app-section").style.display = "block";
+        } else {
+          errBox.textContent = res.message || "密碼錯誤";
+        }
+      } catch (e) {
+        errBox.textContent = "連線失敗，請檢查 GAS 網址或部署權限設定。";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "進入廚房";
+      }
+    }
+
+    function addIngredient(item) {
+      const input = document.getElementById("ingredients-input");
+      const current = input.value.trim();
+      if (!current) {
+        input.value = item;
+      } else if (!current.includes(item)) {
+        input.value = current + "、" + item;
+      }
+      input.focus();
+    }
+
+    function appendMessage(text, type) {
+      const box = document.getElementById("chat-box");
+      const div = document.createElement("div");
+      div.className = "msg " + type;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    async function askChef() {
+      if (isBusy) return;
+      const input = document.getElementById("ingredients-input");
+      const sendBtn = document.getElementById("send-btn");
+      const ingredients = input.value.trim();
+
+      if (!ingredients) return;
+
+      isBusy = true;
+      sendBtn.disabled = true;
+      input.value = "";
+
+      appendMessage("🧊 冰箱食材：" + ingredients, "user");
+      const loadingDiv = appendMessage("👨‍🍳 主廚正在構思火候與調味中，請稍候...", "ai loading");
+
+      try {
+        const res = await postToGas({
+          action: "2",
+          password: savedPassword,
+          prompt: ingredients
+        });
+        loadingDiv.remove();
+
+        if (res.status === "ok") {
+          appendMessage(res.reply, "ai");
+        } else {
+          appendMessage("⚠️ " + (res.message || "無法取得食譜"), "ai");
+        }
+      } catch (e) {
+        loadingDiv.remove();
+        appendMessage("⚠️ 連線逾時或網路異常，請稍後再試一次。", "ai");
+      } finally {
+        isBusy = false;
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+  </script>
+</body>
+</html>
